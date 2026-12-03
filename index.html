@@ -1,0 +1,2307 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StayaSlay — Staya Awards</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Подключение Supabase JS SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Подключение единого пиксельного шрифта Tiny5 и Press Start 2P с полной поддержкой кириллицы -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Tiny5&subset=cyrillic,latin&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-deep: #060f1e;
+      --bg-mid: #0b1c36;
+      --bg-panel: rgba(9, 24, 48, 0.90);
+      --bg-panel-solid: #0a1b36;
+      --ice-dark: #1d4e89;
+      --ice-main: #4da8da;
+      --ice-light: #89d4ff;
+      --ice-pale: #c2ecff;
+      --white: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      image-rendering: pixelated;
+      font-synthesis: none;
+      font-variant-ligatures: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-deep);
+      color: var(--white);
+      font-family: 'Tiny5', sans-serif;
+      font-size: 19px;
+      line-height: 1.5;
+      letter-spacing: 0.03em;
+      text-shadow: 0 2px 0 #040a14, 0 0 6px rgba(4, 12, 26, 0.95);
+      overflow-x: hidden;
+      scroll-behavior: smooth;
+    }
+
+    button, input, textarea, select {
+      font-family: 'Tiny5', sans-serif;
+      letter-spacing: 0.03em;
+      text-shadow: 0 1px 0 #040a14;
+    }
+
+    .font-pixel-title {
+      font-family: 'Press Start 2P', 'Tiny5', monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      line-height: 1.5;
+    }
+
+    .font-pixel-body,
+    .font-mono-retro {
+      font-family: 'Tiny5', sans-serif;
+      letter-spacing: 0.03em;
+    }
+
+    /* Фоновый canvas с ночным лесом */
+    #forestCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Ретро-окно Windows 95/98 в ледяной палитре */
+    .retro-window {
+      background: var(--bg-panel);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 2px solid var(--ice-light);
+      box-shadow:
+        0 0 0 2px #050d1a,
+        0 0 0 4px var(--ice-main),
+        0 0 28px rgba(77, 168, 218, 0.32),
+        inset 0 0 24px rgba(137, 212, 255, 0.08);
+    }
+
+    .retro-titlebar {
+      background: linear-gradient(90deg, #102b52 0%, #245b96 55%, #12335e 100%);
+      border-bottom: 2px solid var(--ice-light);
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      user-select: none;
+    }
+
+    .win-btn {
+      width: 22px;
+      height: 22px;
+      background: #0d213d;
+      border: 2px solid var(--ice-pale);
+      box-shadow: inset -1px -1px 0 #1b4475, inset 1px 1px 0 #89d4ff;
+      color: var(--white);
+      font-family: 'Pixelify Sans', monospace;
+      font-weight: 700;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      cursor: pointer;
+      transition: transform 0.08s ease, background-color 0.15s ease;
+    }
+
+    .win-btn:hover {
+      background: #1f4f87;
+      box-shadow: 0 0 8px rgba(137, 212, 255, 0.7);
+    }
+
+    .win-btn:active {
+      transform: translate(1px, 1px);
+    }
+
+    /* Пиксельные кнопки */
+    .pixel-btn {
+      position: relative;
+      background: linear-gradient(180deg, #173b6c 0%, #0e2547 100%);
+      border: 2px solid var(--ice-pale);
+      box-shadow:
+        inset 2px 2px 0px rgba(194, 236, 255, 0.35),
+        inset -2px -2px 0px rgba(5, 13, 26, 0.85),
+        0 0 12px rgba(77, 168, 218, 0.25);
+      color: var(--white);
+      cursor: pointer;
+      transition: all 0.12s ease;
+      user-select: none;
+    }
+
+    .pixel-btn:hover:not(:disabled) {
+      background: linear-gradient(180deg, #235799 0%, #143666 100%);
+      border-color: #ffffff;
+      box-shadow:
+        inset 2px 2px 0px rgba(255, 255, 255, 0.5),
+        inset -2px -2px 0px rgba(5, 13, 26, 0.85),
+        0 0 18px rgba(137, 212, 255, 0.65);
+      transform: translateY(-1px);
+    }
+
+    .pixel-btn:active:not(:disabled) {
+      transform: translate(1px, 2px);
+      box-shadow: inset 2px 2px 0px rgba(5, 13, 26, 0.9);
+    }
+
+    .pixel-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .pixel-btn-primary {
+      background: linear-gradient(180deg, #3a96cc 0%, #1d5d96 100%);
+      border: 2px solid #ffffff;
+      box-shadow:
+        inset 2px 2px 0px rgba(255, 255, 255, 0.6),
+        inset -2px -2px 0px #0b2647,
+        0 0 20px rgba(137, 212, 255, 0.65);
+    }
+
+    .pixel-btn-primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, #52b2eb 0%, #2571b5 100%);
+      box-shadow:
+        inset 2px 2px 0px rgba(255, 255, 255, 0.8),
+        inset -2px -2px 0px #0b2647,
+        0 0 28px rgba(194, 236, 255, 0.9);
+    }
+
+    /* Пиксельное поле ввода */
+    .pixel-input {
+      background: #050e1c;
+      border: 2px solid #4da8da;
+      color: #ffffff;
+      padding: 10px 12px;
+      outline: none;
+      box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.8);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .pixel-input:focus {
+      border-color: #ffffff;
+      box-shadow:
+        inset 2px 2px 0 rgba(0, 0, 0, 0.8),
+        0 0 12px rgba(137, 212, 255, 0.6);
+    }
+
+    .pixel-input::placeholder {
+      color: rgba(137, 212, 255, 0.45);
+    }
+
+    /* Карточка номинанта */
+    .nominee-card {
+      background: rgba(11, 29, 58, 0.82);
+      border: 2px solid #2b669e;
+      box-shadow:
+        inset 1px 1px 0 rgba(137, 212, 255, 0.25),
+        inset -2px -2px 0 rgba(4, 11, 22, 0.9);
+      transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+      cursor: pointer;
+    }
+
+    .nominee-card:hover {
+      border-color: var(--ice-light);
+      background: rgba(19, 48, 92, 0.92);
+      box-shadow:
+        0 0 16px rgba(77, 168, 218, 0.45),
+        inset 1px 1px 0 rgba(194, 236, 255, 0.5);
+      transform: translateY(-2px);
+    }
+
+    .nominee-card.selected {
+      background: linear-gradient(135deg, rgba(28, 78, 138, 0.95) 0%, rgba(15, 44, 84, 0.96) 100%);
+      border: 2px solid #ffffff;
+      box-shadow:
+        0 0 0 2px var(--ice-main),
+        0 0 22px rgba(137, 212, 255, 0.75),
+        inset 0 0 14px rgba(194, 236, 255, 0.3);
+    }
+
+    /* Текст с неоново-ледяным свечением */
+    .ice-glow {
+      text-shadow:
+        0 0 8px rgba(137, 212, 255, 0.8),
+        0 0 20px rgba(77, 168, 218, 0.65),
+        2px 2px 0px #051021;
+    }
+
+    .subtle-glow {
+      text-shadow: 0 0 10px rgba(137, 212, 255, 0.45);
+    }
+
+    /* Стилизация скроллбара в духе Win98 */
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #071324;
+      border-left: 1px solid #1d4e89;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #28649e;
+      border: 2px solid #89d4ff;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #4da8da;
+    }
+
+    /* CRT сканлайны */
+    .crt-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      background: linear-gradient(
+        rgba(18, 16, 16, 0) 50%,
+        rgba(0, 8, 20, 0.16) 50%
+      );
+      background-size: 100% 4px;
+    }
+
+    /* Вкладки номинаций */
+    .cat-pill {
+      border: 2px solid #235385;
+      background: rgba(8, 22, 44, 0.85);
+      transition: all 0.12s ease;
+      white-space: nowrap;
+    }
+    .cat-pill:hover {
+      border-color: #89d4ff;
+      background: rgba(18, 46, 87, 0.95);
+    }
+    .cat-pill.active {
+      border-color: #ffffff;
+      background: #1f5896;
+      box-shadow: 0 0 12px rgba(137, 212, 255, 0.65);
+    }
+    .cat-pill.voted:not(.active) {
+      border-color: #4da8da;
+      background: rgba(20, 56, 99, 0.85);
+    }
+
+    /* Прогресс-бар сегментированный */
+    .pixel-progress-track {
+      background: #050e1c;
+      border: 2px solid #89d4ff;
+      padding: 2px;
+      box-shadow: inset 0 0 6px #000;
+    }
+    .pixel-progress-fill {
+      height: 100%;
+      background: repeating-linear-gradient(
+        90deg,
+        #89d4ff 0px,
+        #89d4ff 8px,
+        #4da8da 8px,
+        #4da8da 11px
+      );
+      box-shadow: 0 0 10px rgba(137, 212, 255, 0.8);
+      transition: width 0.3s ease;
+    }
+
+    @keyframes popIn {
+      0% { transform: translateY(16px) scale(0.95); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .toast-anim {
+      animation: popIn 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
+    }
+
+    /* Пиксельный ползунок громкости */
+    .pixel-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      background: #050e1c;
+      border: 2px solid #89d4ff;
+      box-shadow: inset 1px 1px 0 #000000;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .pixel-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 18px;
+      background: #89d4ff;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 8px rgba(137, 212, 255, 0.85);
+      cursor: pointer;
+      transition: transform 0.1s ease, background-color 0.12s ease;
+    }
+
+    .pixel-slider::-webkit-slider-thumb:hover {
+      background: #ffffff;
+      transform: scale(1.08);
+    }
+
+    .pixel-slider::-moz-range-thumb {
+      width: 12px;
+      height: 18px;
+      border-radius: 0;
+      background: #89d4ff;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 8px rgba(137, 212, 255, 0.85);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="selection:bg-[#4da8da] selection:text-[#050d1a]">
+
+  <!-- Живой пиксельный фон ночного мистического леса -->
+  <canvas id="forestCanvas"></canvas>
+  <!-- Лёгкая ретро-сетка сканирования -->
+  <div class="crt-overlay"></div>
+
+  <!-- Основной контейнер приложения -->
+  <div class="relative z-10 min-h-screen flex flex-col">
+
+    <!-- Верхняя системная панель (Taskbar / Status Bar) -->
+    <header class="sticky top-0 z-30 bg-[#061124]/90 backdrop-blur-md border-b-2 border-[#4da8da] shadow-[0_4px_20px_rgba(0,0,0,0.65)]">
+      <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <!-- Логотип -->
+        <button onclick="goHome()" class="flex items-center gap-2.5 text-left group focus:outline-none">
+          <div class="w-8 h-8 border-2 border-[#c2ecff] bg-[#102e59] flex items-center justify-center shadow-[0_0_10px_rgba(137,212,255,0.5)] group-hover:border-white">
+            <svg width="20" height="20" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M2 12H14V14H2V12ZM2 5H4V7H6V5H7V3H9V5H10V7H12V5H14V11H2V5Z" fill="#89D4FF"/>
+              <rect x="7" y="2" width="2" height="1" fill="#FFFFFF"/>
+              <rect x="2" y="4" width="1" height="1" fill="#FFFFFF"/>
+              <rect x="13" y="4" width="1" height="1" fill="#FFFFFF"/>
+            </svg>
+          </div>
+          <div>
+            <div class="font-pixel-title text-xs sm:text-sm text-white ice-glow leading-tight">STAYA SLAY</div>
+            <div class="text-[11px] sm:text-xs text-[#89d4ff] tracking-wider">STAYA AWARDS // 2026</div>
+          </div>
+        </button>
+
+        <!-- Счетчик и управление -->
+        <div class="flex items-center gap-1.5 sm:gap-2.5">
+          <!-- Счетчик голосов -->
+          <div class="px-2.5 py-1.5 bg-[#091c38] border-2 border-[#4da8da] flex items-center gap-2">
+            <span class="w-2 h-2 bg-[#89d4ff] animate-pulse inline-block"></span>
+            <span class="text-xs sm:text-sm text-[#c2ecff]">
+              Голоса: <strong id="headerProgressText" class="text-white">0 / 15</strong>
+            </span>
+          </div>
+
+          <!-- Блок музыки и ползунок громкости -->
+          <div class="px-2 py-1 bg-[#091c38] border-2 border-[#4da8da] flex items-center gap-1.5 sm:gap-2">
+            <button id="soundToggleBtn" onclick="toggleSound()" title="Музыка и звуки (вкл/выкл)" class="pixel-btn px-2 py-0.5 text-xs sm:text-sm flex items-center gap-1">
+              <span id="soundIcon">🔊</span>
+              <span class="hidden lg:inline" id="soundLabel">Музыка</span>
+            </button>
+            <input
+              id="volumeSlider"
+              type="range"
+              min="0"
+              max="100"
+              value="45"
+              oninput="setMasterVolume(this.value)"
+              title="Громкость музыки и звуков"
+              aria-label="Громкость музыки и звуков"
+              class="pixel-slider w-16 sm:w-24"
+            />
+            <span id="volumePercentText" class="hidden sm:inline text-xs text-[#89d4ff] w-8 text-right">45%</span>
+          </div>
+
+          <!-- Кнопка перехода к результатам -->
+          <button id="headerResultsBtn" onclick="openResultsScreen()" class="pixel-btn pixel-btn-primary px-3 py-1.5 text-xs sm:text-sm">
+            ★ Итоги
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Контентная область -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-6 sm:py-10 flex flex-col justify-center">
+
+      <!-- ========================================================= -->
+      <!-- 1. ГЛАВНЫЙ ЭКРАН (HERO WINDOW)                            -->
+      <!-- ========================================================= -->
+      <section id="heroSection" class="w-full max-w-2xl mx-auto my-auto">
+        <div class="retro-window">
+          <div class="retro-titlebar">
+            <div class="flex items-center gap-2">
+              <span class="inline-block w-3 h-3 bg-[#89d4ff] border border-white"></span>
+              <span class="font-pixel-title text-[10px] sm:text-xs text-white tracking-wider">STAYA_AWARDS.EXE — SYSTEM NOTICE</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="triggerEasterEgg('minimize')" class="win-btn" title="Свернуть">_</button>
+              <button onclick="triggerEasterEgg('maximize')" class="win-btn" title="Развернуть">□</button>
+              <button onclick="triggerEasterEgg('close')" class="win-btn" title="Закрыть">X</button>
+            </div>
+          </div>
+
+          <div class="p-5 sm:p-8 text-center relative overflow-hidden">
+            <div class="inline-block px-3 py-1 mb-4 border border-[#89d4ff]/60 bg-[#07162e]/90 text-[#89d4ff] text-xs sm:text-sm tracking-widest uppercase">
+              ✦ ВЫ ВОШЛИ В НОЧНОЙ ЛЕС СТАИ ✦
+            </div>
+
+            <h1 class="font-pixel-title text-2xl sm:text-4xl md:text-5xl text-white ice-glow mb-3 leading-snug">
+              STAYA SLAY
+            </h1>
+
+            <p class="text-base sm:text-xl text-[#c2ecff] mb-2 subtle-glow">
+              Staya Awards — Ежегодная премия комьюнити
+            </p>
+
+            <p class="text-sm sm:text-base text-[#89d4ff]/90 max-w-lg mx-auto mb-6 leading-relaxed">
+              Светлячки освещают тропу к главным итогам года. Выбери своего фаворита в каждой из <span class="text-white">15 номинаций</span>, отправь бюллетень в общую базу и следи за результатами Стаи в реальном времени!
+            </p>
+
+            <!-- Блок прогресса на главном экране -->
+            <div class="max-w-md mx-auto mb-7 bg-[#061124]/90 border-2 border-[#2b669e] p-3.5 text-left">
+              <div class="flex justify-between items-center text-xs sm:text-sm mb-2">
+                <span class="text-[#89d4ff]">СТАТУС БЮЛЛЕТЕНЯ:</span>
+                <span id="heroProgressCount" class="text-white">Проголосовано: 0 / 15</span>
+              </div>
+              <div class="pixel-progress-track h-4 w-full">
+                <div id="heroProgressBar" class="pixel-progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Главные кнопки действия -->
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+              <button id="startVotingBtn" onclick="startVoting()" class="pixel-btn pixel-btn-primary w-full sm:w-auto px-6 py-3.5 font-pixel-title text-xs sm:text-sm text-white">
+                [ НАЧАТЬ ГОЛОСОВАНИЕ ]
+              </button>
+
+              <button onclick="openAllCategoriesMode()" class="pixel-btn w-full sm:w-auto px-5 py-3.5 text-sm sm:text-base text-[#c2ecff]">
+                ☰ Весь список (15)
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- 2. ЭКРАН ГОЛОСОВАНИЯ (ПОШАГОВЫЙ И ПОЛНЫЙ РЕЖИМ)           -->
+      <!-- ========================================================= -->
+      <section id="votingSection" class="hidden w-full space-y-5">
+
+        <!-- Верхняя панель навигации и переключателя режимов -->
+        <div class="retro-window">
+          <div class="retro-titlebar">
+            <div class="flex items-center gap-2">
+              <span class="font-pixel-title text-[10px] sm:text-xs text-white">VOTE_TERMINAL.EXE</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="modeStepBtn" onclick="setViewMode('step')" class="px-2.5 py-0.5 text-xs border border-white bg-[#235b99] text-white">
+                Пошагово
+              </button>
+              <button id="modeAllBtn" onclick="setViewMode('all')" class="px-2.5 py-0.5 text-xs border border-[#4da8da] bg-[#0a1d3b] text-[#c2ecff] hover:border-white">
+                Все номинации
+              </button>
+              <button onclick="goHome()" class="win-btn ml-1" title="На главный экран">X</button>
+            </div>
+          </div>
+
+          <!-- Горизонтальная лента вкладок 1..15 -->
+          <div class="p-3 bg-[#07152b]/80">
+            <div class="flex items-center justify-between text-xs text-[#89d4ff] mb-2 px-1">
+              <span>БЫСТРЫЙ ПЕРЕХОД ПО НОМИНАЦИЯМ:</span>
+              <span id="votingSubStatus" class="text-white">Выбрано: 0 из 15</span>
+            </div>
+            <div id="categoryTabsContainer" class="flex items-center gap-1.5 overflow-x-auto pb-2">
+              <!-- Генерируется через JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- КОНТЕЙНЕР ПОШАГОВОГО РЕЖИМА -->
+        <div id="stepModeContainer" class="retro-window">
+          <div class="retro-titlebar">
+            <span id="stepWindowTitle" class="font-pixel-title text-[10px] sm:text-xs text-[#c2ecff]">
+              NOMINATION_01.DAT
+            </span>
+            <span id="stepVotedBadge" class="text-xs px-2 py-0.5 bg-[#07162e] border border-[#4da8da] text-[#89d4ff]">
+              Ожидает выбора
+            </span>
+          </div>
+
+          <div class="p-4 sm:p-7">
+            <!-- Заголовок текущей номинации -->
+            <div class="mb-6 border-b-2 border-[#1d4e89] pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div>
+                <div id="stepCategoryNumber" class="text-xs sm:text-sm text-[#89d4ff] tracking-widest uppercase mb-1">
+                  НОМИНАЦИЯ 1 ИЗ 15
+                </div>
+                <h2 id="stepCategoryTitle" class="font-pixel-title text-lg sm:text-2xl md:text-3xl text-white ice-glow leading-snug">
+                  Любимчик
+                </h2>
+                <p id="stepCategorySubtitle" class="hidden text-sm sm:text-base text-[#89d4ff] mt-1.5">
+                  (подзаголовок)
+                </p>
+              </div>
+
+              <div class="text-xs text-[#c2ecff] bg-[#071730] border border-[#2b669e] px-3 py-1.5 self-start sm:self-end">
+                Нажми на карточку, чтобы отдать голос
+              </div>
+            </div>
+
+            <!-- Сетка номинантов -->
+            <div id="stepNomineesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+              <!-- Карточки генерируются через JS -->
+            </div>
+
+            <!-- Нижняя панель навигации Назад / Далее / Завершить -->
+            <div class="mt-8 pt-5 border-t-2 border-[#1d4e89] flex flex-wrap items-center justify-between gap-3">
+              <button id="prevCategoryBtn" onclick="prevCategory()" class="pixel-btn px-4 sm:px-6 py-3 text-sm sm:text-base flex items-center gap-2">
+                <span>◄</span> Назад
+              </button>
+
+              <div class="flex items-center gap-2 sm:gap-3 ml-auto">
+                <button id="nextCategoryBtn" onclick="nextCategory()" class="pixel-btn pixel-btn-primary px-5 sm:px-7 py-3 text-sm sm:text-base flex items-center gap-2">
+                  Далее <span>►</span>
+                </button>
+
+                <button id="finishVotingBtn" onclick="openSubmitConfirmation()" class="pixel-btn pixel-btn-primary px-5 sm:px-7 py-3 font-pixel-title text-xs sm:text-sm text-white flex items-center gap-2">
+                  ✓ ЗАВЕРШИТЬ ГОЛОСОВАНИЕ
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- КОНТЕЙНЕР РЕЖИМА "ВСЕ НОМИНАЦИИ СРАЗУ" -->
+        <div id="allModeContainer" class="hidden space-y-6">
+          <div id="allCategoriesList" class="space-y-6">
+            <!-- Все 15 окон номинаций рендерятся сюда -->
+          </div>
+
+          <!-- Финальная панель отправки в режиме полного списка -->
+          <div class="retro-window p-5 sm:p-6 text-center">
+            <p class="text-base sm:text-lg text-[#c2ecff] mb-4">
+              Проверены все номинации? Отправь свой бюллетень в общую базу <span class="text-white">StayaSlay</span>!
+            </p>
+            <button onclick="openSubmitConfirmation()" class="pixel-btn pixel-btn-primary px-7 py-4 font-pixel-title text-xs sm:text-sm text-white">
+              ✓ ПЕРЕЙТИ К ОТПРАВКЕ ГОЛОСА
+            </button>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- 3. ЭКРАН ОТПРАВКИ БЮЛЛЕТЕНЯ В SUPABASE                    -->
+      <!-- ========================================================= -->
+      <section id="submitSection" class="hidden w-full max-w-2xl mx-auto my-auto">
+        <div class="retro-window">
+          <div class="retro-titlebar">
+            <div class="flex items-center gap-2">
+              <span class="inline-block w-2.5 h-2.5 bg-[#89d4ff]"></span>
+              <span class="font-pixel-title text-[10px] sm:text-xs text-white">SUBMIT_BALLOT.EXE</span>
+            </div>
+            <button onclick="backToVoting()" class="win-btn" title="Вернуться к номинациям">X</button>
+          </div>
+
+          <div class="p-5 sm:p-8">
+            <div class="text-center mb-6">
+              <div class="inline-block px-3 py-1 mb-3 border border-[#89d4ff]/60 bg-[#07162e] text-[#89d4ff] text-xs uppercase">
+                ФИНАЛЬНЫЙ ШАГ
+              </div>
+              <h2 class="font-pixel-title text-lg sm:text-2xl text-white ice-glow mb-2">
+                ОТПРАВКА БЮЛЛЕТЕНЯ
+              </h2>
+              <p id="submitSummaryLine" class="text-sm sm:text-base text-[#c2ecff]">
+                Заполнено номинаций: 0 / 15
+              </p>
+            </div>
+
+            <!-- Поле ввода ника -->
+            <div class="bg-[#07162e]/90 border-2 border-[#2b669e] p-4 sm:p-5 mb-5">
+              <label for="voterNickInput" class="block text-xs sm:text-sm text-[#89d4ff] mb-2">
+                ТВОЙ НИК В СТАЕ (необязательно):
+              </label>
+              <input
+                id="voterNickInput"
+                type="text"
+                maxlength="32"
+                placeholder="Например: Фантом, Личи, Гохан..."
+                class="pixel-input w-full text-base sm:text-lg"
+              />
+              <p class="text-xs text-[#89d4ff]/75 mt-2">
+                Если ты уже отправлял голос с этого устройства, повторная отправка обновит твой предыдущий выбор без дублирования.
+              </p>
+            </div>
+
+            <!-- Блок подтверждения после успешного сохранения в базу -->
+            <div id="submitSuccessBanner" class="hidden mb-5 p-4 bg-[#0d2c54] border-2 border-[#89d4ff] text-center toast-anim">
+              <div class="text-base sm:text-lg text-white mb-1">
+                ✓ Голос успешно записан в базу StayaSlay!
+              </div>
+              <div id="submitSuccessTime" class="text-xs sm:text-sm text-[#c2ecff]">
+                Синхронизировано с сервером
+              </div>
+            </div>
+
+            <!-- Кнопки управления -->
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+              <button id="sendToSupabaseBtn" onclick="submitVoteToSupabase()" class="pixel-btn pixel-btn-primary w-full sm:w-auto px-6 py-3.5 font-pixel-title text-xs sm:text-sm text-white">
+                [ ОТПРАВИТЬ ГОЛОС В БАЗУ ]
+              </button>
+
+              <button onclick="openResultsScreen()" class="pixel-btn w-full sm:w-auto px-5 py-3.5 text-sm sm:text-base text-[#c2ecff]">
+                🔒 Итоги
+              </button>
+
+              <button onclick="backToVoting()" class="pixel-btn w-full sm:w-auto px-5 py-3.5 text-sm sm:text-base text-[#89d4ff]">
+                ✎ Изменить выбор
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- 4. ЭКРАН ИТОГОВ: ЖИВОЙ РЕЙТИНГ ИЗ SUPABASE                -->
+      <!-- ========================================================= -->
+      <section id="resultsSection" class="hidden w-full max-w-4xl mx-auto space-y-5">
+
+        <!-- Верхняя панель действий -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <button onclick="refreshLiveResults()" class="pixel-btn pixel-btn-primary px-4 py-2.5 text-xs sm:text-sm">
+            ↻ Обновить данные
+          </button>
+        </div>
+
+        <!-- Окно статистики и лидеров -->
+        <div class="retro-window">
+          <div class="retro-titlebar">
+            <span class="font-pixel-title text-[10px] sm:text-xs text-white">LIVE_STANDINGS.SYS — ИТОГИ ПРЕМИИ</span>
+            <span id="liveDbBadge" class="text-xs text-[#89d4ff]">● SUPABASE</span>
+          </div>
+
+          <div class="p-4 sm:p-7">
+            <div class="mb-5 pb-4 border-b-2 border-[#1d4e89] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="font-pixel-title text-base sm:text-2xl text-white ice-glow">СУММАРНЫЕ РЕЗУЛЬТАТЫ</h2>
+                <p id="resultsSubtitle" class="text-xs sm:text-sm text-[#89d4ff] mt-1">
+                  Подсчёт реальных голосов участников из базы данных
+                </p>
+              </div>
+              <div class="px-3.5 py-2 bg-[#07162e] border-2 border-[#4da8da] text-xs sm:text-sm text-white self-start sm:self-center">
+                Всего бюллетеней: <span id="totalVotersCount" class="text-[#89d4ff]">0</span>
+              </div>
+            </div>
+
+            <!-- Индикатор загрузки -->
+            <div id="resultsNoticeBox" class="hidden mb-5 p-4 bg-[#07162e] border-2 border-[#ffb347] text-xs sm:text-sm text-[#ffe0a3]">
+              Не удалось подключиться к базе данных Supabase. Проверьте соединение с интернетом.
+            </div>
+
+            <div id="leaderboardList" class="space-y-5">
+              <!-- Генерируется через JS -->
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- Футер -->
+    <footer class="relative z-10 border-t border-[#1d4e89]/70 bg-[#050e1c]/90 py-4 px-4 text-center text-xs text-[#89d4ff]/75">
+      <div class="max-w-6xl mx-auto flex flex-col items-center justify-center gap-1">
+        <div class="w-full flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span>STAYA SLAY // STAYA AWARDS — Ночной лес воспоминаний</span>
+          <span>Сделано с пиксельной магией для комьюнити Стаи ✦</span>
+        </div>
+        <div class="text-[11px] text-[#4da8da]/30 tracking-wider select-none">
+          made by xiotix
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- МОДАЛЬНОЕ ОКНО КОД-ПАРОЛЯ ДЛЯ ДОСТУПА К ИТОГАМ            -->
+  <!-- ========================================================= -->
+  <div id="resultsPasswordModal" class="hidden fixed inset-0 z-50 bg-[#030812]/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="retro-window max-w-md w-full toast-anim">
+      <div class="retro-titlebar">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 bg-[#89d4ff]"></span>
+          <span class="font-pixel-title text-[10px] sm:text-xs text-white">ACCESS_CONTROL.EXE</span>
+        </div>
+        <button onclick="closePasswordModal()" class="win-btn" title="Закрыть">X</button>
+      </div>
+      <div class="p-5 sm:p-6 space-y-4">
+        <div class="text-center">
+          <div class="inline-block px-2.5 py-0.5 mb-2 border border-[#89d4ff]/60 bg-[#07162e] text-[#89d4ff] text-xs uppercase">
+            RESTRICTED AREA // ADMIN ONLY
+          </div>
+          <p class="text-sm sm:text-base text-[#c2ecff] leading-relaxed">
+            Введите код-пароль для доступа к итогам:
+          </p>
+        </div>
+
+        <div class="relative">
+          <input
+            id="resultsPasswordInput"
+            type="password"
+            autocomplete="off"
+            placeholder="•••••••••"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();verifyResultsPassword();}"
+            class="pixel-input w-full pr-12 text-base sm:text-lg tracking-wider"
+          />
+          <button
+            type="button"
+            onclick="togglePasswordVisibility()"
+            id="togglePwdVisBtn"
+            title="Показать / скрыть пароль"
+            class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2 py-1 text-xs border border-[#4da8da] bg-[#0a1d3b] text-[#c2ecff] hover:border-white"
+          >
+            👁
+          </button>
+        </div>
+
+        <div id="passwordErrorBox" class="hidden p-2.5 bg-[#380b18] border-2 border-[#ff6b8b] text-xs sm:text-sm text-[#ffc2cf] text-center">
+          ✖ Неверный код-пароль! Доступ запрещён.
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button onclick="closePasswordModal()" class="pixel-btn px-4 py-2 text-xs sm:text-sm">
+            Отмена
+          </button>
+          <button onclick="verifyResultsPassword()" class="pixel-btn pixel-btn-primary px-5 py-2 text-xs sm:text-sm">
+            Открыть
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ (ВМЕСТО ALERT / CONFIRM)     -->
+  <!-- ========================================================= -->
+  <div id="retroModal" class="hidden fixed inset-0 z-50 bg-[#030812]/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="retro-window max-w-md w-full toast-anim">
+      <div class="retro-titlebar">
+        <span id="modalTitle" class="font-pixel-title text-[10px] sm:text-xs text-white">WARNING</span>
+        <button onclick="closeModal()" class="win-btn">X</button>
+      </div>
+      <div class="p-5 sm:p-6 text-center">
+        <p id="modalMessage" class="text-sm sm:text-base text-[#c2ecff] mb-6 leading-relaxed">
+          Сообщение
+        </p>
+        <div id="modalActions" class="flex items-center justify-center gap-3">
+          <!-- Кнопки подставляются динамически -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Всплывающий тост в углу -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs sm:max-w-sm"></div>
+
+  <script>
+    // =========================================================================
+    // 0. НАСТРОЙКИ ПОДКЛЮЧЕНИЯ К SUPABASE
+    // Вставь сюда свои Project URL и anon key, чтобы база работала у всех:
+    // =========================================================================
+    const SUPABASE_URL = 'https://affzjnjsismbaspavusi.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_F85H4VcFKIzczuzWXPcmRQ_1JHD1Rej';
+
+    // =========================================================================
+    // 1. ПОЛНАЯ БАЗА ДАННЫХ ВСЕХ 15 НОМИНАЦИЙ И НОМИНАНТОВ
+    // =========================================================================
+    const NOMINATIONS = [
+      {
+        id: 1,
+        title: "Любимчик",
+        subtitle: null,
+        nominees: [
+          { name: "Пандора" },
+          { name: "Гохан" },
+          { name: "Ксиня" },
+          { name: "Абоба" },
+          { name: "Кэт" },
+          { name: "Снакичи" },
+          { name: "Фантом" },
+          { name: "Шишун" },
+          { name: "Ход" }
+        ]
+      },
+      {
+        id: 2,
+        title: "Любимица",
+        subtitle: null,
+        nominees: [
+          { name: "Личи" },
+          { name: "Гости" },
+          { name: "Бантик" },
+          { name: "Райди" },
+          { name: "Лин" },
+          { name: "Ками" },
+          { name: "Рими" },
+          { name: "Тамки" },
+          { name: "Якозка" }
+        ]
+      },
+      {
+        id: 3,
+        title: "Человек-мем",
+        subtitle: null,
+        nominees: [
+          { name: "Пандора" },
+          { name: "Гохан" },
+          { name: "Личи" },
+          { name: "Абоба" },
+          { name: "Бантик" },
+          { name: "Снаки" },
+          { name: "Шишун" },
+          { name: "Якозка" },
+          { name: "Фантом" }
+        ]
+      },
+      {
+        id: 4,
+        title: "Лучший Майнкрафтер",
+        subtitle: null,
+        nominees: [
+          { name: "Пандора" },
+          { name: "Гохан" },
+          { name: "Ход" },
+          { name: "Абоба" },
+          { name: "Веник" },
+          { name: "Райди" },
+          { name: "Личи" },
+          { name: "Лин" },
+          { name: "Фантом" }
+        ]
+      },
+      {
+        id: 5,
+        title: "Лучший Роблоксер",
+        subtitle: null,
+        nominees: [
+          { name: "Личи" },
+          { name: "Гости" },
+          { name: "Якозка" },
+          { name: "Бантик" },
+          { name: "Лин" },
+          { name: "Гохан" },
+          { name: "Пандора" },
+          { name: "Ксиня" },
+          { name: "Фантом" }
+        ]
+      },
+      {
+        id: 6,
+        title: "Лучший Бравл Старсер",
+        subtitle: null,
+        nominees: [
+          { name: "Пандора" },
+          { name: "Личи" },
+          { name: "Гохан" },
+          { name: "Фантом" },
+          { name: "Якозка" },
+          { name: "Абоба" },
+          { name: "Смотряшка" },
+          { name: "Неля" },
+          { name: "Рими" }
+        ]
+      },
+      {
+        id: 7,
+        title: "Лучший Завозчик",
+        subtitle: null,
+        nominees: [
+          { name: "Пандора" },
+          { name: "Гохан" },
+          { name: "Абоба" },
+          { name: "Даня" },
+          { name: "Фантом" },
+          { name: "Бантик" },
+          { name: "Личи" },
+          { name: "Якозка" },
+          { name: "Шишун" }
+        ]
+      },
+      {
+        id: 8,
+        title: "Лучший Фанфик",
+        subtitle: null,
+        nominees: [
+          { name: "Снаки" },
+          { name: "Райди" },
+          { name: "Фантом" }
+        ]
+      },
+      {
+        id: 9,
+        title: "Staya King",
+        subtitle: null,
+        nominees: [
+          { name: "Ксиня" },
+          { name: "Гохан" },
+          { name: "Пандора" },
+          { name: "Абоба" },
+          { name: "Снакичи" },
+          { name: "Кэт" },
+          { name: "Ход" },
+          { name: "Шишун" },
+          { name: "Фантом" }
+        ]
+      },
+      {
+        id: 10,
+        title: "Staya Queen",
+        subtitle: null,
+        nominees: [
+          { name: "Личи" },
+          { name: "Ками" },
+          { name: "Лана" },
+          { name: "Якозка" },
+          { name: "Гости" },
+          { name: "Райди" },
+          { name: "Бантик" },
+          { name: "Рими" },
+          { name: "Лин" }
+        ]
+      },
+      {
+        id: 11,
+        title: "Лучшее Дуо",
+        subtitle: null,
+        nominees: [
+          { name: "Лин - Якозка" },
+          { name: "Личи - Тамки" },
+          { name: "Неля - Лика" },
+          { name: "Гохан - Ксиня" },
+          { name: "Ками - Кэт" },
+          { name: "Лана - Кот Эдди" },
+          { name: "Холдер - Шишун" },
+          { name: "Тоника - Бантик" },
+          { name: "Снаки - Райди" },
+          { name: "Пандора - Абоба" },
+          { name: "Марля - Веник" },
+          { name: "Фантом - Рими" }
+        ]
+      },
+      {
+        id: 12,
+        title: "Человек с Лучшими Видео",
+        subtitle: null,
+        nominees: [
+          { name: "Личи" },
+          { name: "Пандора" },
+          { name: "Якозка" },
+          { name: "Снаки" },
+          { name: "Фантом" },
+          { name: "Кеша" }
+        ]
+      },
+      {
+        id: 13,
+        title: "Лучшая ОС",
+        subtitle: null,
+        nominees: [
+          { name: "Якозка" },
+          { name: "Личи" },
+          { name: "Тамки" },
+          { name: "Райди" },
+          { name: "Снакичи" },
+          { name: "Бантик" },
+          { name: "Рими" },
+          { name: "Пандора" },
+          { name: "Гости" },
+          { name: "Лин" },
+          { name: "Абоба" },
+          { name: "Фантом" }
+        ]
+      },
+      {
+        id: 14,
+        title: "Лучший Игрок",
+        subtitle: "мафия, бункер, крокодил и тд",
+        nominees: [
+          { name: "Кеша" },
+          { name: "Личи" },
+          { name: "Пандора" },
+          { name: "Фантом" },
+          { name: "Снакичи" },
+          { name: "Ками" },
+          { name: "Якозка" },
+          { name: "Лана" },
+          { name: "Кэт" }
+        ]
+      },
+      {
+        id: 15,
+        title: "Лучшая Локалка",
+        subtitle: null,
+        nominees: [
+          { name: "Гохан размытый", author: "Автор: Гохан и Даня" },
+          { name: "Абоба Ос", author: "Автор: Тамки" },
+          { name: "Емотелаб", author: "Автор: Даня и Фантом" },
+          { name: "Майнкрафт Чиби", author: "Автор: Лин и Коза" },
+          { name: "Кэт лежит", author: "Автор: Кэт и Личи" },
+          { name: "Томодачи", author: "Автор: Бантик и Гости" },
+          { name: "Собачки Дани", author: "Автор: Даня" },
+          { name: "Кошки Лин", author: "Автор: Лин" },
+          { name: "Стикерпак Стаи", author: "Автор: Личи" }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. СОСТОЯНИЕ ПРИЛОЖЕНИЯ И ИНИЦИАЛИЗАЦИЯ SUPABASE
+    // =========================================================================
+    const STORAGE_KEY = 'stayaslay_votes_v2';
+    const META_KEY = 'stayaslay_meta_v2';
+    const RESULTS_ACCESS_CODE = 'Staya1337';
+
+    let supabaseClient = null;
+
+    let state = {
+      votes: {}, // { [categoryId]: nomineeName }
+      currentStepIndex: 0,
+      viewMode: 'step', // 'step' | 'all'
+      screen: 'hero',   // 'hero' | 'voting' | 'submit' | 'results'
+      soundEnabled: true,
+      volume: 0.45,
+      voterId: null,
+      voterNick: '',
+      submittedAt: null,
+      liveRows: []
+    };
+
+    function initSupabase() {
+      if (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase) {
+        try {
+          supabaseClient = window.supabase.createClient(SUPABASE_URL.trim(), SUPABASE_ANON_KEY.trim());
+          return true;
+        } catch (e) {
+          console.warn('Ошибка инициализации Supabase:', e);
+        }
+      }
+      supabaseClient = null;
+      return false;
+    }
+
+    function generateVoterId() {
+      return 'staya_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 9);
+    }
+
+    function loadState() {
+      try {
+        const savedVotes = localStorage.getItem(STORAGE_KEY);
+        if (savedVotes) {
+          const parsed = JSON.parse(savedVotes);
+          if (parsed && typeof parsed === 'object') {
+            state.votes = parsed;
+          }
+        }
+        const savedMeta = localStorage.getItem(META_KEY);
+        if (savedMeta) {
+          const meta = JSON.parse(savedMeta);
+          if (meta && typeof meta === 'object') {
+            state.voterId = meta.voterId || null;
+            state.voterNick = meta.voterNick || '';
+            state.submittedAt = meta.submittedAt || null;
+            if (typeof meta.soundEnabled === 'boolean') {
+              state.soundEnabled = meta.soundEnabled;
+            }
+            if (typeof meta.volume === 'number' && !Number.isNaN(meta.volume)) {
+              state.volume = Math.max(0, Math.min(1, meta.volume));
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('Не удалось прочитать сохранение:', e);
+      }
+
+      if (!state.voterId) {
+        state.voterId = generateVoterId();
+        saveMeta();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.votes));
+      } catch (e) {
+        console.warn('Не удалось сохранить голоса:', e);
+      }
+    }
+
+    function saveMeta() {
+      try {
+        localStorage.setItem(META_KEY, JSON.stringify({
+          voterId: state.voterId,
+          voterNick: state.voterNick,
+          submittedAt: state.submittedAt,
+          soundEnabled: state.soundEnabled,
+          volume: state.volume
+        }));
+      } catch (e) {
+        console.warn('Не удалось сохранить метаданные:', e);
+      }
+    }
+
+    // =========================================================================
+    // 3. ФОНОВАЯ МУЗЫКА И 8-БИТНЫЙ СИНТЕЗАТОР ЗВУКОВ (WEB AUDIO API)
+    // =========================================================================
+    let audioCtx = null;
+    let masterGain = null;
+    let bgmTimer = null;
+    let bgmStep = 0;
+    let bgmStarted = false;
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return null;
+        audioCtx = new AudioContextClass();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = state.soundEnabled ? state.volume : 0;
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function applyVolumeToGain() {
+      if (!masterGain || !audioCtx) return;
+      const targetVal = state.soundEnabled ? state.volume : 0;
+      masterGain.gain.setTargetAtTime(targetVal, audioCtx.currentTime, 0.03);
+    }
+
+    // Мягкий атмосферный саундтрек (колокольчиковый арпеджиатор, тёплое электропиано, бас и пэд)
+    const BGM_CHORDS = [
+      // Fmaj7: F3, A3, C4, E4, G4
+      { bass: 87.31, pad: [174.61, 220.00, 261.63, 329.63], arp: [523.25, 659.25, 783.99, 659.25, 523.25, 440.00, 523.25, 659.25] },
+      // Em7: E3, G3, B3, D4, G4
+      { bass: 82.41, pad: [164.81, 196.00, 246.94, 293.66], arp: [493.88, 587.33, 783.99, 587.33, 493.88, 392.00, 493.88, 587.33] },
+      // Dm7: D3, F3, A3, C4, E4
+      { bass: 73.42, pad: [146.83, 174.61, 220.00, 261.63], arp: [440.00, 523.25, 659.25, 523.25, 440.00, 349.23, 440.00, 523.25] },
+      // Cmaj9: C3, G3, B3, D4, E4
+      { bass: 65.41, pad: [130.81, 196.00, 246.94, 293.66], arp: [392.00, 493.88, 587.33, 659.25, 587.33, 493.88, 392.00, 493.88] }
+    ];
+
+    function scheduleBgmStep() {
+      if (!state.soundEnabled || state.volume <= 0) return;
+      const ctx = ensureAudioContext();
+      if (!ctx || !masterGain || ctx.state !== 'running') return;
+
+      const now = ctx.currentTime;
+      const barIndex = Math.floor(bgmStep / 8) % BGM_CHORDS.length;
+      const stepInBar = bgmStep % 8;
+      const chord = BGM_CHORDS[barIndex];
+
+      // 1. В начале каждого такта: тёплый синт-пэд + мягкий глубокий бас
+      if (stepInBar === 0) {
+        // Бас
+        const bassOsc = ctx.createOscillator();
+        const bassGain = ctx.createGain();
+        bassOsc.type = 'sine';
+        bassOsc.frequency.setValueAtTime(chord.bass, now);
+        bassGain.gain.setValueAtTime(0.0001, now);
+        bassGain.gain.linearRampToValueAtTime(0.16, now + 0.08);
+        bassGain.gain.exponentialRampToValueAtTime(0.0008, now + 2.3);
+        bassOsc.connect(bassGain);
+        bassGain.connect(masterGain);
+        bassOsc.start(now);
+        bassOsc.stop(now + 2.35);
+
+        // Аккордовый пэд / электропиано
+        chord.pad.forEach((freq, idx) => {
+          const padOsc = ctx.createOscillator();
+          const padFilter = ctx.createBiquadFilter();
+          const padGain = ctx.createGain();
+
+          padOsc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+          padOsc.frequency.setValueAtTime(freq, now);
+          padOsc.detune.setValueAtTime((idx - 1.5) * 4, now);
+
+          padFilter.type = 'lowpass';
+          padFilter.frequency.setValueAtTime(950, now);
+
+          padGain.gain.setValueAtTime(0.0001, now);
+          padGain.gain.linearRampToValueAtTime(0.042, now + 0.35);
+          padGain.gain.exponentialRampToValueAtTime(0.0008, now + 2.45);
+
+          padOsc.connect(padFilter);
+          padFilter.connect(padGain);
+          padGain.connect(masterGain);
+
+          padOsc.start(now);
+          padOsc.stop(now + 2.5);
+        });
+      }
+
+      // 2. На каждом шаге: нежный колокольчиковый синт-арпеджиатор
+      const chimeFreq = chord.arp[stepInBar];
+      if (chimeFreq) {
+        const bellOsc = ctx.createOscillator();
+        const overtoneOsc = ctx.createOscillator();
+        const bellGain = ctx.createGain();
+        const overtoneGain = ctx.createGain();
+
+        bellOsc.type = 'sine';
+        bellOsc.frequency.setValueAtTime(chimeFreq, now);
+
+        overtoneOsc.type = 'triangle';
+        overtoneOsc.frequency.setValueAtTime(chimeFreq * 2, now);
+
+        bellGain.gain.setValueAtTime(0.0001, now);
+        bellGain.gain.linearRampToValueAtTime(0.075, now + 0.015);
+        bellGain.gain.exponentialRampToValueAtTime(0.0006, now + 0.52);
+
+        overtoneGain.gain.setValueAtTime(0.0001, now);
+        overtoneGain.gain.linearRampToValueAtTime(0.018, now + 0.01);
+        overtoneGain.gain.exponentialRampToValueAtTime(0.0004, now + 0.25);
+
+        bellOsc.connect(bellGain);
+        overtoneOsc.connect(overtoneGain);
+        bellGain.connect(masterGain);
+        overtoneGain.connect(masterGain);
+
+        bellOsc.start(now);
+        overtoneOsc.start(now);
+        bellOsc.stop(now + 0.55);
+        overtoneOsc.stop(now + 0.3);
+      }
+
+      bgmStep = (bgmStep + 1) % (BGM_CHORDS.length * 8);
+    }
+
+    function startBackgroundMusic() {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      applyVolumeToGain();
+      if (!bgmStarted) {
+        bgmStarted = true;
+        scheduleBgmStep();
+        bgmTimer = setInterval(scheduleBgmStep, 310);
+      }
+    }
+
+    function playRetroSound(type) {
+      if (!state.soundEnabled || state.volume <= 0) return;
+      try {
+        const ctx = ensureAudioContext();
+        if (!ctx || !masterGain) return;
+
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(masterGain);
+
+        if (type === 'select') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.setValueAtTime(780, now + 0.05);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        } else if (type === 'click') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(420, now);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc.start(now);
+          osc.stop(now + 0.07);
+        } else if (type === 'success') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.setValueAtTime(554, now + 0.07);
+          osc.frequency.setValueAtTime(659, now + 0.14);
+          osc.frequency.setValueAtTime(880, now + 0.21);
+          gain.gain.setValueAtTime(0.065, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+          osc.start(now);
+          osc.stop(now + 0.36);
+        } else if (type === 'error') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(210, now);
+          osc.frequency.setValueAtTime(155, now + 0.09);
+          gain.gain.setValueAtTime(0.07, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.22);
+        }
+      } catch (e) {
+        // Игнорируем ограничения автовоспроизведения звука
+      }
+    }
+
+    function setMasterVolume(val) {
+      const numeric = Math.max(0, Math.min(100, Number(val) || 0));
+      state.volume = numeric / 100;
+      if (numeric > 0 && !state.soundEnabled) {
+        state.soundEnabled = true;
+      } else if (numeric === 0 && state.soundEnabled) {
+        state.soundEnabled = false;
+      }
+      saveMeta();
+      startBackgroundMusic();
+      applyVolumeToGain();
+      updateSoundUI();
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      if (state.soundEnabled && state.volume === 0) {
+        state.volume = 0.45;
+      }
+      saveMeta();
+      startBackgroundMusic();
+      applyVolumeToGain();
+      updateSoundUI();
+      if (state.soundEnabled) playRetroSound('click');
+    }
+
+    function updateSoundUI() {
+      const icon = document.getElementById('soundIcon');
+      const label = document.getElementById('soundLabel');
+      const slider = document.getElementById('volumeSlider');
+      const pctText = document.getElementById('volumePercentText');
+
+      const displayPct = state.soundEnabled ? Math.round(state.volume * 100) : 0;
+      if (icon) {
+        if (!state.soundEnabled || displayPct === 0) icon.textContent = '🔇';
+        else if (displayPct < 45) icon.textContent = '🔉';
+        else icon.textContent = '🔊';
+      }
+      if (label) label.textContent = state.soundEnabled && displayPct > 0 ? 'Музыка' : 'Без звука';
+      if (slider) slider.value = String(displayPct);
+      if (pctText) pctText.textContent = `${displayPct}%`;
+    }
+
+    // =========================================================================
+    // 4. ПРОЦЕДУРНЫЕ ПИКСЕЛЬНЫЕ АВАТАРКИ НОМИНАНТОВ (SVG 12x12)
+    // =========================================================================
+    function hashString(str) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+
+    function createPixelAvatarSVG(name) {
+      const hash = hashString(name);
+      const palettes = [
+        ['#89d4ff', '#ffffff', '#1d4e89'],
+        ['#7ce8ff', '#e0f7ff', '#164273'],
+        ['#a3c9ff', '#ffffff', '#264f8a'],
+        ['#6ee7d8', '#d9fff9', '#134e4a'],
+        ['#b8b5ff', '#eef0ff', '#2b2873']
+      ];
+      const pal = palettes[hash % palettes.length];
+      let rects = '';
+      for (let y = 1; y < 11; y++) {
+        for (let x = 1; x < 6; x++) {
+          const bit = (hash >> ((x + y * 5) % 24)) & 1;
+          const alt = ((hash >> ((x * 3 + y) % 20)) & 1);
+          if (bit) {
+            const color = alt ? pal[0] : pal[1];
+            const mirrorX = 11 - x;
+            rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${color}"/>`;
+            if (mirrorX !== x) {
+              rects += `<rect x="${mirrorX}" y="${y}" width="1" height="1" fill="${color}"/>`;
+            }
+          }
+        }
+      }
+      return `
+        <svg viewBox="0 0 12 12" class="w-10 h-10 sm:w-11 sm:h-11 shrink-0 border-2 border-[#4da8da] bg-[#061124]" xmlns="http://www.w3.org/2000/svg">
+          <rect width="12" height="12" fill="#07162e"/>
+          <rect x="0" y="0" width="12" height="1" fill="${pal[2]}"/>
+          <rect x="0" y="11" width="12" height="1" fill="${pal[2]}"/>
+          ${rects}
+        </svg>
+      `;
+    }
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // =========================================================================
+    // 5. УПРАВЛЕНИЕ ЭКРАНАМИ И НАВИГАЦИЯ
+    // =========================================================================
+    function showScreen(screenName) {
+      state.screen = screenName;
+      const sections = {
+        hero: document.getElementById('heroSection'),
+        voting: document.getElementById('votingSection'),
+        submit: document.getElementById('submitSection'),
+        results: document.getElementById('resultsSection')
+      };
+
+      Object.keys(sections).forEach((key) => {
+        if (!sections[key]) return;
+        if (key === screenName) {
+          sections[key].classList.remove('hidden');
+        } else {
+          sections[key].classList.add('hidden');
+        }
+      });
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function goHome() {
+      playRetroSound('click');
+      updateProgressUI();
+      showScreen('hero');
+    }
+
+    function startVoting() {
+      playRetroSound('click');
+      const firstUnvoted = NOMINATIONS.findIndex((cat) => !state.votes[cat.id]);
+      if (firstUnvoted !== -1) {
+        state.currentStepIndex = firstUnvoted;
+      } else {
+        state.currentStepIndex = 0;
+      }
+      state.viewMode = 'step';
+      showScreen('voting');
+      renderVotingUI();
+    }
+
+    function openAllCategoriesMode() {
+      playRetroSound('click');
+      state.viewMode = 'all';
+      showScreen('voting');
+      renderVotingUI();
+    }
+
+    function setViewMode(mode) {
+      playRetroSound('click');
+      state.viewMode = mode;
+      renderVotingUI();
+    }
+
+    function backToVoting() {
+      playRetroSound('click');
+      showScreen('voting');
+      renderVotingUI();
+    }
+
+    // =========================================================================
+    // 6. ГОЛОСОВАНИЕ И РЕНДЕРИНГ НОМИНАЦИЙ
+    // =========================================================================
+    function selectNominee(categoryId, nomineeName) {
+      state.votes[categoryId] = nomineeName;
+      saveState();
+      playRetroSound('select');
+      updateProgressUI();
+      renderVotingUI();
+
+      const cat = NOMINATIONS.find((c) => c.id === categoryId);
+      if (cat) {
+        showToast(`Выбрано: ${nomineeName} (${cat.title})`);
+      }
+    }
+
+    function jumpToCategory(index) {
+      playRetroSound('click');
+      state.currentStepIndex = Math.max(0, Math.min(NOMINATIONS.length - 1, index));
+      if (state.viewMode === 'all') {
+        const targetEl = document.getElementById(`all-cat-${NOMINATIONS[state.currentStepIndex].id}`);
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      } else {
+        renderVotingUI();
+      }
+    }
+
+    function prevCategory() {
+      if (state.currentStepIndex > 0) {
+        playRetroSound('click');
+        state.currentStepIndex--;
+        renderVotingUI();
+      }
+    }
+
+    function nextCategory() {
+      if (state.currentStepIndex < NOMINATIONS.length - 1) {
+        playRetroSound('click');
+        state.currentStepIndex++;
+        renderVotingUI();
+      }
+    }
+
+    function updateProgressUI() {
+      const votedCount = Object.keys(state.votes).filter((id) => Boolean(state.votes[id])).length;
+      const total = NOMINATIONS.length;
+      const pct = Math.round((votedCount / total) * 100);
+
+      const headerText = document.getElementById('headerProgressText');
+      if (headerText) headerText.textContent = `${votedCount} / ${total}`;
+
+      const heroCount = document.getElementById('heroProgressCount');
+      if (heroCount) heroCount.textContent = `Проголосовано: ${votedCount} / ${total}`;
+
+      const heroBar = document.getElementById('heroProgressBar');
+      if (heroBar) heroBar.style.width = `${pct}%`;
+
+      const startBtn = document.getElementById('startVotingBtn');
+      if (startBtn) {
+        if (votedCount === total) {
+          startBtn.textContent = '[ ПРОВЕРИТЬ И ОТПРАВИТЬ ]';
+        } else if (votedCount > 0) {
+          startBtn.textContent = `[ ПРОДОЛЖИТЬ (${votedCount}/${total}) ]`;
+        } else {
+          startBtn.textContent = '[ НАЧАТЬ ГОЛОСОВАНИЕ ]';
+        }
+      }
+
+      const votingSubStatus = document.getElementById('votingSubStatus');
+      if (votingSubStatus) {
+        votingSubStatus.textContent = `Выбрано: ${votedCount} из ${total}`;
+      }
+    }
+
+    function renderCategoryTabs() {
+      const container = document.getElementById('categoryTabsContainer');
+      if (!container) return;
+
+      container.innerHTML = NOMINATIONS.map((cat, idx) => {
+        const isVoted = Boolean(state.votes[cat.id]);
+        const isActive = state.viewMode === 'step' && idx === state.currentStepIndex;
+        const classes = [
+          'cat-pill px-2.5 py-1.5 text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer',
+          isActive ? 'active text-white' : 'text-[#c2ecff]',
+          isVoted ? 'voted' : ''
+        ].join(' ');
+
+        return `
+          <button onclick="jumpToCategory(${idx})" class="${classes}">
+            <span class="${isVoted ? 'text-[#89d4ff]' : 'text-[#4da8da]'}">${isVoted ? '✓' : idx + 1 + '.'}</span>
+            <span>${escapeHtml(cat.title)}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderNomineeCardHTML(catId, nominee, selectedName) {
+      const isSelected = selectedName === nominee.name;
+      const avatarSvg = createPixelAvatarSVG(`${catId}_${nominee.name}`);
+      const safeCatId = Number(catId);
+      const safeNameAttr = escapeHtml(nominee.name).replace(/'/g, '&#39;');
+
+      return `
+        <div
+          onclick="selectNominee(${safeCatId}, '${safeNameAttr}')"
+          class="nominee-card p-3.5 sm:p-4 flex items-center gap-3.5 ${isSelected ? 'selected' : ''}"
+        >
+          ${avatarSvg}
+          <div class="min-w-0 flex-1">
+            <div class="text-base sm:text-lg text-white leading-snug break-words">
+              ${escapeHtml(nominee.name)}
+            </div>
+            ${nominee.author ? `<div class="text-xs sm:text-sm text-[#89d4ff] mt-0.5">${escapeHtml(nominee.author)}</div>` : ''}
+          </div>
+          <div class="w-6 h-6 shrink-0 border-2 ${isSelected ? 'border-white bg-[#4da8da] text-white' : 'border-[#2b669e] bg-[#061124] text-transparent'} flex items-center justify-center text-sm">
+            ✓
+          </div>
+        </div>
+      `;
+    }
+
+    function renderVotingUI() {
+      updateProgressUI();
+      renderCategoryTabs();
+
+      const modeStepBtn = document.getElementById('modeStepBtn');
+      const modeAllBtn = document.getElementById('modeAllBtn');
+      const stepContainer = document.getElementById('stepModeContainer');
+      const allContainer = document.getElementById('allModeContainer');
+
+      if (state.viewMode === 'step') {
+        if (stepContainer) stepContainer.classList.remove('hidden');
+        if (allContainer) allContainer.classList.add('hidden');
+        if (modeStepBtn) {
+          modeStepBtn.className = 'px-2.5 py-0.5 text-xs border border-white bg-[#235b99] text-white';
+        }
+        if (modeAllBtn) {
+          modeAllBtn.className = 'px-2.5 py-0.5 text-xs border border-[#4da8da] bg-[#0a1d3b] text-[#c2ecff] hover:border-white';
+        }
+        renderStepCategory();
+      } else {
+        if (stepContainer) stepContainer.classList.add('hidden');
+        if (allContainer) allContainer.classList.remove('hidden');
+        if (modeAllBtn) {
+          modeAllBtn.className = 'px-2.5 py-0.5 text-xs border border-white bg-[#235b99] text-white';
+        }
+        if (modeStepBtn) {
+          modeStepBtn.className = 'px-2.5 py-0.5 text-xs border border-[#4da8da] bg-[#0a1d3b] text-[#c2ecff] hover:border-white';
+        }
+        renderAllCategories();
+      }
+    }
+
+    function renderStepCategory() {
+      const cat = NOMINATIONS[state.currentStepIndex] || NOMINATIONS[0];
+      const selectedName = state.votes[cat.id] || null;
+
+      const winTitle = document.getElementById('stepWindowTitle');
+      if (winTitle) {
+        winTitle.textContent = `NOMINATION_${String(cat.id).padStart(2, '0')}.DAT`;
+      }
+
+      const votedBadge = document.getElementById('stepVotedBadge');
+      if (votedBadge) {
+        if (selectedName) {
+          votedBadge.textContent = `✓ Выбор: ${selectedName}`;
+          votedBadge.className = 'text-xs px-2.5 py-0.5 bg-[#163f73] border border-white text-white';
+        } else {
+          votedBadge.textContent = 'Ожидает выбора';
+          votedBadge.className = 'text-xs px-2.5 py-0.5 bg-[#07162e] border border-[#4da8da] text-[#89d4ff]';
+        }
+      }
+
+      const numEl = document.getElementById('stepCategoryNumber');
+      if (numEl) numEl.textContent = `НОМИНАЦИЯ ${cat.id} ИЗ ${NOMINATIONS.length}`;
+
+      const titleEl = document.getElementById('stepCategoryTitle');
+      if (titleEl) titleEl.textContent = cat.title;
+
+      const subEl = document.getElementById('stepCategorySubtitle');
+      if (subEl) {
+        if (cat.subtitle) {
+          subEl.textContent = `(${cat.subtitle})`;
+          subEl.classList.remove('hidden');
+        } else {
+          subEl.classList.add('hidden');
+        }
+      }
+
+      const gridEl = document.getElementById('stepNomineesGrid');
+      if (gridEl) {
+        gridEl.innerHTML = cat.nominees
+          .map((nom) => renderNomineeCardHTML(cat.id, nom, selectedName))
+          .join('');
+      }
+
+      const prevBtn = document.getElementById('prevCategoryBtn');
+      if (prevBtn) prevBtn.disabled = state.currentStepIndex === 0;
+
+      const nextBtn = document.getElementById('nextCategoryBtn');
+      const finishBtn = document.getElementById('finishVotingBtn');
+      const isLast = state.currentStepIndex === NOMINATIONS.length - 1;
+
+      if (nextBtn) {
+        if (isLast) nextBtn.classList.add('hidden');
+        else nextBtn.classList.remove('hidden');
+      }
+      if (finishBtn) {
+        if (isLast) finishBtn.classList.remove('hidden');
+        else finishBtn.classList.add('hidden');
+      }
+    }
+
+    function renderAllCategories() {
+      const container = document.getElementById('allCategoriesList');
+      if (!container) return;
+
+      container.innerHTML = NOMINATIONS.map((cat) => {
+        const selectedName = state.votes[cat.id] || null;
+        return `
+          <div id="all-cat-${cat.id}" class="retro-window">
+            <div class="retro-titlebar">
+              <span class="font-pixel-title text-[10px] sm:text-xs text-[#c2ecff]">
+                NOMINATION_${String(cat.id).padStart(2, '0')}.DAT
+              </span>
+              <span class="text-xs px-2 py-0.5 ${selectedName ? 'bg-[#163f73] border border-white text-white' : 'bg-[#07162e] border border-[#4da8da] text-[#89d4ff]'}">
+                ${selectedName ? `✓ ${escapeHtml(selectedName)}` : 'Не выбрано'}
+              </span>
+            </div>
+            <div class="p-4 sm:p-6">
+              <div class="mb-4 border-b border-[#1d4e89] pb-3">
+                <div class="text-xs text-[#89d4ff] uppercase">НОМИНАЦИЯ ${cat.id} ИЗ ${NOMINATIONS.length}</div>
+                <h3 class="font-pixel-title text-base sm:text-xl text-white ice-glow mt-1">${escapeHtml(cat.title)}</h3>
+                ${cat.subtitle ? `<p class="text-xs sm:text-sm text-[#89d4ff] mt-1">(${escapeHtml(cat.subtitle)})</p>` : ''}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                ${cat.nominees.map((nom) => renderNomineeCardHTML(cat.id, nom, selectedName)).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 7. ПОДТВЕРЖДЕНИЕ И ОТПРАВКА БЮЛЛЕТЕНЯ В SUPABASE
+    // =========================================================================
+    function openSubmitConfirmation() {
+      playRetroSound('click');
+      const votedCount = Object.keys(state.votes).filter((id) => Boolean(state.votes[id])).length;
+
+      if (votedCount === 0) {
+        playRetroSound('error');
+        openModal(
+          'EMPTY_BALLOT.ERR',
+          'Ты ещё не выбрал ни одного номинанта! Отдай хотя бы один голос перед отправкой.',
+          [
+            {
+              label: 'Понятно',
+              primary: true,
+              onClick: closeModal
+            }
+          ]
+        );
+        return;
+      }
+
+      if (votedCount < NOMINATIONS.length) {
+        const missing = NOMINATIONS.length - votedCount;
+        openModal(
+          'INCOMPLETE_BALLOT.WRN',
+          `Заполнено ${votedCount} из ${NOMINATIONS.length} номинаций (осталось ${missing}). Всё равно перейти к отправке бюллетеня?`,
+          [
+            {
+              label: 'Дозаполнить',
+              primary: false,
+              onClick: closeModal
+            },
+            {
+              label: 'Да, отправить',
+              primary: true,
+              onClick: () => {
+                closeModal();
+                goToSubmitScreen();
+              }
+            }
+          ]
+        );
+        return;
+      }
+
+      goToSubmitScreen();
+    }
+
+    function goToSubmitScreen() {
+      const votedCount = Object.keys(state.votes).filter((id) => Boolean(state.votes[id])).length;
+      const summaryLine = document.getElementById('submitSummaryLine');
+      if (summaryLine) {
+        summaryLine.textContent = `Заполнено номинаций: ${votedCount} / ${NOMINATIONS.length}`;
+      }
+
+      const nickInput = document.getElementById('voterNickInput');
+      if (nickInput && state.voterNick) {
+        nickInput.value = state.voterNick;
+      }
+
+      const successBanner = document.getElementById('submitSuccessBanner');
+      if (successBanner) {
+        if (state.submittedAt) {
+          successBanner.classList.remove('hidden');
+          const timeEl = document.getElementById('submitSuccessTime');
+          if (timeEl) timeEl.textContent = `Последняя отправка: ${state.submittedAt}`;
+        } else {
+          successBanner.classList.add('hidden');
+        }
+      }
+
+      showScreen('submit');
+    }
+
+    async function submitVoteToSupabase() {
+      const nickInput = document.getElementById('voterNickInput');
+      const nickVal = nickInput ? nickInput.value.trim() : '';
+      state.voterNick = nickVal;
+      saveMeta();
+
+      const btn = document.getElementById('sendToSupabaseBtn');
+      const originalText = btn ? btn.textContent : '';
+
+      if (!supabaseClient && !initSupabase()) {
+        playRetroSound('error');
+        openModal(
+          'DB_OFFLINE.ERR',
+          'Не удалось инициализировать подключение к базе данных Supabase. Проверьте интернет-соединение и перезагрузите страницу.',
+          [{ label: 'Закрыть', primary: true, onClick: closeModal }]
+        );
+        return;
+      }
+
+      try {
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = '[ ОТПРАВКА В БАЗУ... ]';
+        }
+
+        const payload = {
+          voter_id: state.voterId,
+          voter_nick: nickVal || 'Аноним из Стаи',
+          votes: state.votes,
+          updated_at: new Date().toISOString()
+        };
+
+        const { error } = await supabaseClient
+          .from('staya_votes')
+          .upsert(payload, { onConflict: 'voter_id' });
+
+        if (error) {
+          throw error;
+        }
+
+        const formattedNow = new Date().toLocaleString('ru-RU', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+        state.submittedAt = formattedNow;
+        saveMeta();
+
+        playRetroSound('success');
+        const successBanner = document.getElementById('submitSuccessBanner');
+        const timeEl = document.getElementById('submitSuccessTime');
+        if (successBanner) successBanner.classList.remove('hidden');
+        if (timeEl) timeEl.textContent = `Синхронизировано с базой: ${formattedNow}`;
+
+        showToast('✓ Твой голос сохранён в Supabase!');
+      } catch (err) {
+        console.error('Ошибка отправки в Supabase:', err);
+        playRetroSound('error');
+        const msg = err && err.message ? err.message : 'Неизвестная ошибка сети';
+        openModal(
+          'SUPABASE_ERROR.SYS',
+          `Не удалось сохранить голос в базу данных: ${msg}`,
+          [{ label: 'Закрыть', primary: true, onClick: closeModal }]
+        );
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = originalText || '[ ОТПРАВИТЬ ГОЛОС В БАЗУ ]';
+        }
+      }
+    }
+
+    // =========================================================================
+    // 8. ЗАЩИТА ВКЛАДКИ "ИТОГИ" КОД-ПАРОЛЕМ И ЖИВОЙ РЕЙТИНГ
+    // =========================================================================
+    function openResultsScreen() {
+      playRetroSound('click');
+      const modal = document.getElementById('resultsPasswordModal');
+      const input = document.getElementById('resultsPasswordInput');
+      const errBox = document.getElementById('passwordErrorBox');
+
+      if (errBox) errBox.classList.add('hidden');
+      if (input) {
+        input.value = '';
+        input.type = 'password';
+      }
+      if (modal) {
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+          if (input) input.focus();
+        }, 40);
+      }
+    }
+
+    function closePasswordModal() {
+      playRetroSound('click');
+      const modal = document.getElementById('resultsPasswordModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function togglePasswordVisibility() {
+      const input = document.getElementById('resultsPasswordInput');
+      if (!input) return;
+      input.type = input.type === 'password' ? 'text' : 'password';
+      input.focus();
+    }
+
+    function verifyResultsPassword() {
+      const input = document.getElementById('resultsPasswordInput');
+      const errBox = document.getElementById('passwordErrorBox');
+      const entered = input ? input.value.trim() : '';
+
+      if (entered === RESULTS_ACCESS_CODE) {
+        playRetroSound('success');
+        const modal = document.getElementById('resultsPasswordModal');
+        if (modal) modal.classList.add('hidden');
+        showScreen('results');
+        refreshLiveResults();
+      } else {
+        playRetroSound('error');
+        if (errBox) errBox.classList.remove('hidden');
+        if (input) {
+          input.value = '';
+          input.focus();
+        }
+      }
+    }
+
+    async function refreshLiveResults() {
+      const listEl = document.getElementById('leaderboardList');
+      const noticeBox = document.getElementById('resultsNoticeBox');
+      const totalVotersEl = document.getElementById('totalVotersCount');
+      const badgeEl = document.getElementById('liveDbBadge');
+
+      if (noticeBox) noticeBox.classList.add('hidden');
+      if (badgeEl) badgeEl.textContent = '● ЗАГРУЗКА...';
+
+      if (!supabaseClient && !initSupabase()) {
+        if (noticeBox) noticeBox.classList.remove('hidden');
+        if (badgeEl) badgeEl.textContent = '● ОФФЛАЙН';
+        return;
+      }
+
+      try {
+        const { data, error } = await supabaseClient
+          .from('staya_votes')
+          .select('voter_id, voter_nick, votes, updated_at');
+
+        if (error) throw error;
+
+        const rows = Array.isArray(data) ? data : [];
+        state.liveRows = rows;
+
+        if (totalVotersEl) totalVotersEl.textContent = String(rows.length);
+        if (badgeEl) badgeEl.textContent = '● ONLINE';
+
+        renderLeaderboard(rows);
+      } catch (err) {
+        console.error('Ошибка загрузки итогов:', err);
+        if (noticeBox) {
+          noticeBox.textContent = `Ошибка загрузки данных из Supabase: ${err.message || 'нет соединения'}`;
+          noticeBox.classList.remove('hidden');
+        }
+        if (badgeEl) badgeEl.textContent = '● ERROR';
+        if (listEl) listEl.innerHTML = '';
+      }
+    }
+
+    function renderLeaderboard(rows) {
+      const listEl = document.getElementById('leaderboardList');
+      if (!listEl) return;
+
+      listEl.innerHTML = NOMINATIONS.map((cat) => {
+        const counts = {};
+        cat.nominees.forEach((nom) => {
+          counts[nom.name] = 0;
+        });
+
+        let categoryTotalVotes = 0;
+        rows.forEach((row) => {
+          if (row && row.votes && typeof row.votes === 'object') {
+            const chosen = row.votes[cat.id] || row.votes[String(cat.id)];
+            if (chosen && Object.prototype.hasOwnProperty.call(counts, chosen)) {
+              counts[chosen]++;
+              categoryTotalVotes++;
+            }
+          }
+        });
+
+        const sorted = cat.nominees
+          .map((nom) => ({
+            name: nom.name,
+            author: nom.author || null,
+            count: counts[nom.name] || 0
+          }))
+          .sort((a, b) => b.count - a.count);
+
+        const maxVotes = sorted.length > 0 ? sorted[0].count : 0;
+
+        const barsHTML = sorted.map((item, idx) => {
+          const pct = categoryTotalVotes > 0 ? Math.round((item.count / categoryTotalVotes) * 100) : 0;
+          const isLeader = maxVotes > 0 && item.count === maxVotes;
+
+          return `
+            <div class="bg-[#061124]/85 border ${isLeader ? 'border-[#89d4ff]' : 'border-[#1d4e89]'} p-2.5">
+              <div class="flex items-center justify-between gap-2 text-xs sm:text-sm mb-1.5">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="${isLeader ? 'text-white' : 'text-[#89d4ff]'} shrink-0">
+                    ${isLeader ? '👑' : `#${idx + 1}`}
+                  </span>
+                  <span class="${isLeader ? 'text-white' : 'text-[#c2ecff]'} truncate">
+                    ${escapeHtml(item.name)}
+                  </span>
+                </div>
+                <div class="shrink-0 text-[#89d4ff]">
+                  <strong class="text-white">${item.count}</strong> (${pct}%)
+                </div>
+              </div>
+              <div class="pixel-progress-track h-3 w-full">
+                <div class="pixel-progress-fill" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-[#081933]/90 border-2 border-[#2b669e] p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-[#1d4e89]">
+              <h3 class="font-pixel-title text-xs sm:text-base text-white ice-glow">
+                ${cat.id}. ${escapeHtml(cat.title)}
+              </h3>
+              <span class="text-xs text-[#89d4ff]">Голосов в номинации: ${categoryTotalVotes}</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              ${barsHTML}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 9. МОДАЛЬНЫЕ ОКНА, УВЕДОМЛЕНИЯ И ПАСХАЛКИ
+    // =========================================================================
+    function openModal(title, message, actions = []) {
+      const modal = document.getElementById('retroModal');
+      const titleEl = document.getElementById('modalTitle');
+      const msgEl = document.getElementById('modalMessage');
+      const actionsEl = document.getElementById('modalActions');
+
+      if (titleEl) titleEl.textContent = title;
+      if (msgEl) msgEl.textContent = message;
+
+      if (actionsEl) {
+        actionsEl.innerHTML = '';
+        actions.forEach((act) => {
+          const btn = document.createElement('button');
+          btn.textContent = act.label;
+          btn.className = act.primary
+            ? 'pixel-btn pixel-btn-primary px-5 py-2 text-xs sm:text-sm'
+            : 'pixel-btn px-4 py-2 text-xs sm:text-sm';
+          btn.onclick = act.onClick;
+          actionsEl.appendChild(btn);
+        });
+      }
+
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      playRetroSound('click');
+      const modal = document.getElementById('retroModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function showToast(text) {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+
+      const el = document.createElement('div');
+      el.className = 'retro-window px-3.5 py-2.5 text-xs sm:text-sm text-white toast-anim pointer-events-auto';
+      el.textContent = text;
+      container.appendChild(el);
+
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2400);
+    }
+
+    function triggerEasterEgg(action) {
+      playRetroSound('click');
+      if (action === 'close') {
+        showToast('Лес Стаи нельзя просто так закрыть ✦');
+      } else if (action === 'minimize') {
+        showToast('Окно закреплено светлячками ✨');
+      } else {
+        showToast('Полноэкранный режим Стаи активирован 🐺');
+      }
+    }
+
+    // =========================================================================
+    // 10. ПИКСЕЛЬНЫЙ ФОН НОЧНОГО ЛЕСА СО СВЕТЛЯЧКАМИ (CANVAS)
+    // =========================================================================
+    function initForestCanvas() {
+      const canvas = document.getElementById('forestCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+
+      const PIXEL_SCALE = 3;
+      let width = 0;
+      let height = 0;
+      let stars = [];
+      let fireflies = [];
+      let treesBack = [];
+      let treesFront = [];
+
+      function resize() {
+        width = Math.ceil(window.innerWidth / PIXEL_SCALE);
+        height = Math.ceil(window.innerHeight / PIXEL_SCALE);
+        canvas.width = width;
+        canvas.height = height;
+
+        stars = Array.from({ length: 75 }, () => ({
+          x: Math.floor(Math.random() * width),
+          y: Math.floor(Math.random() * (height * 0.65)),
+          size: Math.random() > 0.8 ? 2 : 1,
+          phase: Math.random() * Math.PI * 2
+        }));
+
+        fireflies = Array.from({ length: 34 }, () => ({
+          x: Math.random() * width,
+          y: height * 0.35 + Math.random() * (height * 0.6),
+          vx: (Math.random() - 0.5) * 0.18,
+          vy: (Math.random() - 0.5) * 0.14,
+          phase: Math.random() * Math.PI * 2
+        }));
+
+        treesBack = [];
+        for (let x = -10; x < width + 20; x += 18) {
+          treesBack.push({
+            x,
+            h: 45 + Math.floor(Math.random() * 45),
+            w: 16 + Math.floor(Math.random() * 10)
+          });
+        }
+
+        treesFront = [];
+        for (let x = -12; x < width + 24; x += 26) {
+          treesFront.push({
+            x,
+            h: 65 + Math.floor(Math.random() * 55),
+            w: 22 + Math.floor(Math.random() * 12)
+          });
+        }
+      }
+
+      function drawPineTree(x, baseY, w, h, color) {
+        ctx.fillStyle = color;
+        const tiers = 4;
+        for (let t = 0; t < tiers; t++) {
+          const tierTop = baseY - h + (t * h * 0.2);
+          const tierBottom = baseY - h * 0.12 - ((tiers - 1 - t) * h * 0.18);
+          const tierHalfW = Math.floor((w * 0.5) * (0.45 + t * 0.22));
+          for (let y = Math.floor(tierTop); y <= Math.floor(tierBottom); y++) {
+            const progress = (y - tierTop) / Math.max(1, tierBottom - tierTop);
+            const span = Math.max(1, Math.floor(tierHalfW * progress));
+            ctx.fillRect(Math.floor(x - span), y, span * 2, 1);
+          }
+        }
+        ctx.fillRect(Math.floor(x - 2), Math.floor(baseY - h * 0.15), 4, Math.ceil(h * 0.15));
+      }
+
+      let frame = 0;
+      function render() {
+        frame++;
+        // Градиент ночного неба
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+        skyGrad.addColorStop(0, '#040b17');
+        skyGrad.addColorStop(0.55, '#091a34');
+        skyGrad.addColorStop(1, '#0d264a');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Звёзды
+        stars.forEach((s) => {
+          const blink = Math.sin(frame * 0.03 + s.phase);
+          ctx.fillStyle = blink > 0.2 ? '#ffffff' : '#69b8e8';
+          ctx.fillRect(s.x, s.y, s.size, s.size);
+        });
+
+        // Луна
+        const moonX = Math.floor(width * 0.8);
+        const moonY = Math.floor(height * 0.18);
+        ctx.fillStyle = 'rgba(137, 212, 255, 0.12)';
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 24, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#dff5ff';
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 13, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Дальний ряд елей
+        treesBack.forEach((t) => {
+          drawPineTree(t.x, height - 8, t.w, t.h, '#07152b');
+        });
+
+        // Ближний ряд елей
+        treesFront.forEach((t) => {
+          drawPineTree(t.x, height, t.w, t.h, '#040c1a');
+        });
+
+        // Земля / сугробы
+        ctx.fillStyle = '#051021';
+        ctx.fillRect(0, height - 10, width, 10);
+
+        // Светлячки
+        fireflies.forEach((f) => {
+          f.x += f.vx + Math.sin(frame * 0.02 + f.phase) * 0.08;
+          f.y += f.vy + Math.cos(frame * 0.025 + f.phase) * 0.06;
+
+          if (f.x < 0) f.x = width;
+          if (f.x > width) f.x = 0;
+          if (f.y < height * 0.25) f.y = height * 0.9;
+          if (f.y > height * 0.95) f.y = height * 0.3;
+
+          const glow = (Math.sin(frame * 0.06 + f.phase) + 1) * 0.5;
+          if (glow > 0.25) {
+            ctx.fillStyle = 'rgba(137, 212, 255, 0.28)';
+            ctx.fillRect(Math.floor(f.x) - 1, Math.floor(f.y) - 1, 3, 3);
+            ctx.fillStyle = glow > 0.7 ? '#ffffff' : '#89d4ff';
+            ctx.fillRect(Math.floor(f.x), Math.floor(f.y), 1, 1);
+          }
+        });
+
+        requestAnimationFrame(render);
+      }
+
+      window.addEventListener('resize', resize);
+      resize();
+      render();
+    }
+
+    // =========================================================================
+    // 11. ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ СТРАНИЦЫ
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      initSupabase();
+      updateSoundUI();
+      updateProgressUI();
+      initForestCanvas();
+
+      // Автозапуск фоновой музыки при первом пользовательском взаимодействии
+      const unlockAudioOnce = () => {
+        if (state.soundEnabled && state.volume > 0) {
+          startBackgroundMusic();
+        }
+        window.removeEventListener('pointerdown', unlockAudioOnce);
+        window.removeEventListener('keydown', unlockAudioOnce);
+      };
+      window.addEventListener('pointerdown', unlockAudioOnce);
+      window.addEventListener('keydown', unlockAudioOnce);
+    });
+  </script>
+</body>
+</html>
